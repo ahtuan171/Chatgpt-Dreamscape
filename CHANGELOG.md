@@ -1,5 +1,10 @@
 # Changelog / Lịch sử phiên bản
 
+## v0.3.18
+
+- **Dot web:** reveal the wallpaper through the full-size conversation pane on `/dots/…` while retaining native message bubbles, header, rail, dialogs, and composer.
+- Add a screenshot-inspired Chromium regression for the Dot layout. A signed-in Tampermonkey check is still required.
+
 ## v0.3.17 — 2026-11-21
 
 - **Chat/Work update:** detect large opaque content-stage backdrops and reveal wallpapers while retaining the composer, navigation, controls and sidebar.

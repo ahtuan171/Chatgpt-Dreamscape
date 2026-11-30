@@ -1,5 +1,6 @@
 """Browser smoke tests. Uses real loopback origin when permitted; restricted environments use mocked storage."""
 import http.server
+import os
 import socketserver
 import threading
 from pathlib import Path
@@ -846,11 +847,76 @@ def test_2026_chat_work_stage(browser, url, use_mock_storage):
         page.close()
     print('PASS: 2026 Chat/Work screenshot-inspired stage at 1024/1676px, rail, tabs, SPA and theme toggle')
 
+def test_dot_conversation(browser):
+    """Screenshot-inspired Dot page; the opaque transcript is a sibling of the composer."""
+    for width in [1024, 1676]:
+        page = browser.new_page(viewport={'width': width, 'height': 886})
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.route('https://chatgpt.com/dots/dreamscape-fixture', lambda route: route.fulfill(
+            content_type='text/html',
+            body="""<!doctype html><style>
+            * {box-sizing:border-box}
+            body {margin:0}
+            .dot-shell {position:fixed;inset:0 0 0 58px;background:#171717}
+            .dot-scroller {position:absolute;inset:0;background:#101010;overflow:auto}
+            .dot-bubble {margin:160px auto 0;width:min(85%,660px);padding:20px;
+              background:#252525;color:white;border-radius:24px}
+            .dot-dock {position:absolute;bottom:10px;left:50%;transform:translateX(-50%);
+              width:min(85%,768px)}
+            form {min-height:50px;display:flex;align-items:center;gap:8px;
+              border-radius:22px;background:#1c1c1c;padding:10px}
+            textarea {flex:1}
+            header {position:absolute;top:0;left:0;right:0;height:50px;background:#1b1b1b}
+            aside {position:fixed;inset:0 auto 0 0;width:58px;background:#0a1320}
+            [role=dialog] {position:absolute;left:15%;top:18%;width:70%;height:66%;
+              background:#24263a;pointer-events:none}
+            </style><div id="root"><aside>Rail</aside><div class="dot-shell">
+            <div class="dot-scroller"><div class="dot-bubble">Dot message</div></div>
+            <header>Dot controls</header>
+            <div class="dot-dock"><form data-testid="composer-root">
+              <textarea aria-label="Send a message"></textarea><button type="button">Send</button>
+            </form></div></div></div>"""))
+        page.goto('https://chatgpt.com/dots/dreamscape-fixture')
+        page.add_script_tag(content=SCRIPT)
+        page.wait_for_function("document.querySelector('.dot-scroller')?.classList.contains('ds-stage')")
+        background = lambda selector: page.locator(selector).evaluate('e=>getComputedStyle(e).backgroundColor')
+        assert background('.dot-scroller') == 'rgba(0, 0, 0, 0)'
+        assert background('.dot-bubble') == 'rgb(37, 37, 37)'
+        assert background('header') == 'rgb(27, 27, 27)'
+        assert background('aside') == 'rgb(10, 19, 32)'
+        assert background('form') == 'rgb(13, 18, 28)'
+        page.locator('textarea').fill('Test draft')
+        page.locator('form button').click()
+        assert page.locator('textarea').input_value() == 'Test draft'
+        # A viewport-sized settings dialog can overlap the sampled gutters.
+        page.evaluate("""() => {
+            const dialog = document.createElement('div');
+            dialog.setAttribute('role', 'dialog');
+            dialog.style.pointerEvents = 'auto';
+            document.querySelector('.dot-shell').append(dialog);
+        }""")
+        page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+        assert not page.locator('[role=dialog]').evaluate("e=>e.classList.contains('ds-stage')")
+        assert background('[role=dialog]') == 'rgb(36, 38, 58)'
+        page.locator('.ds-launch').click()
+        page.locator('.ds-active-check').uncheck()
+        assert background('.dot-scroller') == 'rgb(16, 16, 16)'
+        page.locator('.ds-active-check').check()
+        assert background('.dot-scroller') == 'rgba(0, 0, 0, 0)'
+        page.evaluate("history.pushState({}, '', '/chat-fixture'); document.body.classList.add('route-changed')")
+        page.wait_for_function("!document.querySelector('.dot-scroller').classList.contains('ds-stage')")
+        assert background('.dot-scroller') == 'rgb(16, 16, 16)'
+        assert not errors, errors
+        page.close()
+    print('PASS: Dot sibling transcript, native bubbles/controls, toggle and SPA route scoping')
+
+
 with Server(('127.0.0.1', 0), Handler) as server:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f'http://127.0.0.1:{server.server_address[1]}/tests/chatgpt-fixture.html'
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path='/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None,
+        browser = p.chromium.launch(executable_path=os.environ.get('DREAMSCAPE_TEST_CHROMIUM') or ('/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None),
                                     headless=True, args=['--no-sandbox', '--disable-dev-shm-usage'])
         page = browser.new_page(viewport={'width':1600,'height':900}, accept_downloads=True)
         real_storage = True
@@ -873,5 +939,6 @@ with Server(('127.0.0.1', 0), Handler) as server:
         test_transcript_sticky_fade(browser, url, not real_storage)
         test_conversation_contents_depth(browser, url, not real_storage)
         test_2026_chat_work_stage(browser, url, not real_storage)
+        test_dot_conversation(browser)
         browser.close()
     server.shutdown()

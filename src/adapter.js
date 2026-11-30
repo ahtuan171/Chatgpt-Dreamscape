@@ -191,6 +191,12 @@
           node=node.parentElement;
         }
       }
+      // Dot conversations (/dots/...) can keep the opaque transcript pane in
+      // a different branch from the composer. Look in the conversation gutters
+      // for viewport-sized panes, not at the bubbles or native controls.
+      if(/^\/dots(?:\/|$)/.test(location.pathname)){
+        markDotPanes(el,next,stageSized);
+      }
       // A full-viewport decorative backdrop may be a sibling instead of an
       // ancestor. Only touch truly empty, equally-sized panes without controls.
       for(const stage of [...next]){
@@ -207,6 +213,33 @@
     for(const node of previous)if(!next.has(node))node.classList.remove('ds-stage');
     for(const node of next)if(!previous.has(node))node.classList.add('ds-stage');
     activeStageNodes=[...next];
+  }
+  function markDotPanes(el,next,stageSized){
+    const excluded='aside,nav,header,#sidebar,[data-testid="sidebar"],[role="dialog"],[aria-modal="true"],[role="menu"],[role="complementary"],#dreamscape-app';
+    if(el.closest(excluded))return;
+    let stage=null;
+    for(let node=el.parentElement,depth=0;node&&node!==document.body&&depth++<96;node=node.parentElement){
+      if(node.matches(excluded))break;
+      if(node.id==='root'&&stage)break;
+      if(stageSized(node))stage=node;
+    }
+    if(!stage)return;
+    const bounds=stage.getBoundingClientRect();
+    const c=el.getBoundingClientRect();
+    const left=Math.max(0,bounds.left),right=Math.min(innerWidth,bounds.right);
+    const top=Math.max(0,bounds.top),bottom=Math.min(innerHeight,c.top);
+    if(right<=left||bottom<=top)return;
+    // The desktop Dot thread is centered with gutters around the bubbles. On
+    // a narrow layout, fall back to samples inside the edge of the pane.
+    const xs=[left+(right-left)*.2,right-(right-left)*.2];
+    const ys=[top+(bottom-top)*.35,top+(bottom-top)*.65];
+    for(const x of xs)for(const y of ys){
+      for(const node of document.elementsFromPoint(x,y)){
+        if(!stage.contains(node)||node.closest(excluded+',article,[data-message-author-role]')||!stageSized(node))continue;
+        if(node.matches('button,[role="button"],[contenteditable]'))continue;
+        next.add(node);
+      }
+    }
   }
   function syncComposer(){
     queued=false;
