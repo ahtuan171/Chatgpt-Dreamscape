@@ -37,6 +37,19 @@ html.ds-active .ds-stage::after {
   background-color: transparent !important;
   background-image: none !important;
 }
+/* Solid, low-glare Dot message surfaces. Only the adapter tags bubbles;
+   the original colors come back when Dreamscape is switched off. */
+html.ds-active .ds-dot-assistant-bubble {
+  background: #171f2d !important;
+  color: #eef2fa !important;
+}
+html.ds-active .ds-dot-user-bubble {
+  background: #29415a !important;
+  color: #f4f7fc !important;
+}
+html.ds-active :is(.ds-dot-assistant-bubble,.ds-dot-user-bubble) a {
+  color: #b4dbff !important;
+}
 /* Remove opaque outer dock layers without changing the conversation or sidebar. */
 html.ds-active .ds-dock,
 html.ds-active #thread-bottom,

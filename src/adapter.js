@@ -5,6 +5,8 @@
   let queued=false;
   let activeDockNodes=[];
   let activeStageNodes=[];
+  let activeDotBubbles=new Map();
+  const dotPath=()=>/^\/dots(?:\/|$)/.test(location.pathname);
   let resizeListener=null;
   function getComposer(){
     // ChatGPT may render a centered composer on New Chat and a fixed dock in a
@@ -168,6 +170,7 @@
   }
   function markStage(el){
     const next=new Set();
+    let dotScope=null;
     if(el){
       const seeds=[el,...document.querySelectorAll(
         'main,[role="main"],#thread,[data-testid="conversation-turns"],[data-testid="chat-scroll-container"],.thread-scroll-container')];
@@ -194,8 +197,8 @@
       // Dot conversations (/dots/...) can keep the opaque transcript pane in
       // a different branch from the composer. Look in the conversation gutters
       // for viewport-sized panes, not at the bubbles or native controls.
-      if(/^\/dots(?:\/|$)/.test(location.pathname)){
-        markDotPanes(el,next,stageSized);
+      if(dotPath()){
+        dotScope=markDotPanes(el,next,stageSized);
       }
       // A full-viewport decorative backdrop may be a sibling instead of an
       // ancestor. Only touch truly empty, equally-sized panes without controls.
@@ -213,6 +216,7 @@
     for(const node of previous)if(!next.has(node))node.classList.remove('ds-stage');
     for(const node of next)if(!previous.has(node))node.classList.add('ds-stage');
     activeStageNodes=[...next];
+    syncDotBubbles(dotScope,el);
   }
   function markDotPanes(el,next,stageSized){
     const excluded='aside,nav,header,#sidebar,[data-testid="sidebar"],[role="dialog"],[aria-modal="true"],[role="menu"],[role="complementary"],#dreamscape-app';
@@ -240,6 +244,70 @@
         next.add(node);
       }
     }
+    return stage;
+  }
+  let dotColorProbe;
+  function dotRgba(color){
+    const legacy=color.match(/^rgba?\(([0-9.]+), ([0-9.]+), ([0-9.]+)(?:, ([0-9.]+))?\)$/);
+    if(legacy)return [+legacy[1],+legacy[2],+legacy[3],Number(legacy[4]??1)];
+    // Browsers preserve modern color spaces (e.g. oklab and color(srgb))
+    // in computed styles. Convert only a CSS color, never content pixels.
+    if(!CSS.supports('color',color))return null;
+    if(!dotColorProbe){
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=1;
+      dotColorProbe=canvas.getContext('2d',{willReadFrequently:true});
+    }
+    if(!dotColorProbe)return null;
+    dotColorProbe.clearRect(0,0,1,1);
+    dotColorProbe.fillStyle=color;
+    dotColorProbe.fillRect(0,0,1,1);
+    const [r,g,b,a]=dotColorProbe.getImageData(0,0,1,1).data;
+    return [r,g,b,a/255];
+  }
+  function syncDotBubbles(scope,input){
+    const next=new Map();
+    if(scope&&input){
+      const c=input.getBoundingClientRect();
+      const safeInset=Math.min(42,Math.max(20,c.width*.065));
+      const skip='aside,nav,header,footer,form,[role="dialog"],[aria-modal="true"],[role="menu"],[role="complementary"],[role="button"],button,[contenteditable],#dreamscape-app';
+      for(const node of scope.querySelectorAll('div,article,[data-message-author-role]')){
+        if(node===input||input.contains(node)||node.contains(input)||node.closest(skip))continue;
+        const r=node.getBoundingClientRect();
+        if(r.width<40||r.width>c.width+safeInset||r.height<24||r.bottom<=0||r.top>=c.top)continue;
+        const left=Math.abs(r.left-c.left)<=safeInset;
+        const right=Math.abs(r.right-c.right)<=safeInset;
+        if(!left&&!right)continue;
+        const style=getComputedStyle(node);
+        const radius=Math.max(...['borderTopLeftRadius','borderTopRightRadius','borderBottomLeftRadius','borderBottomRightRadius'].map(k=>parseFloat(style[k])||0));
+        if(radius<12||style.visibility!=='visible')continue;
+        const fill=dotRgba(style.backgroundColor);
+        if(!fill||fill[3]<.07)continue;
+        const declared=node.closest('[data-message-author-role]')?.getAttribute('data-message-author-role');
+        if(declared&&declared!=='user'&&declared!=='assistant')continue;
+        if(!declared&&!node.querySelector('p,[role="paragraph"]')&&!Array.from(node.childNodes).some(n=>n.nodeType===3))continue;
+        // Dot can omit author attributes. A filled, rounded surface aligned
+        // with the input lane is a fallback; use alignment and the native
+        // accent to distinguish outgoing messages without reading chat text.
+        const colors=fill.slice(0,3);
+        const distance=Math.max(...colors)-Math.min(...colors);
+        const previous=activeDotBubbles.get(node);
+        const kind=declared||(right&&(previous==='user'||distance>=35)?'user':left&&distance<35?'assistant':null);
+        if(!kind)continue;
+        let claimed=false;
+        for(let parent=node.parentElement;parent&&parent!==scope;parent=parent.parentElement){
+          if(next.has(parent)){claimed=true;break;}
+        }
+        if(!claimed)next.set(node,kind);
+      }
+    }
+    for(const [node,kind] of activeDotBubbles){
+      if(next.get(node)!==kind)node.classList.remove('ds-dot-'+kind+'-bubble');
+    }
+    for(const [node,kind] of next){
+      if(activeDotBubbles.get(node)!==kind)node.classList.add('ds-dot-'+kind+'-bubble');
+    }
+    activeDotBubbles=next;
   }
   function syncComposer(){
     queued=false;
@@ -275,6 +343,6 @@
     scheduleSync();
   }
   function stopAdapter(){
-    observer?.disconnect();resizeObserver?.disconnect();clearDockClasses();clearStageClasses();
+    observer?.disconnect();resizeObserver?.disconnect();clearDockClasses();clearStageClasses();syncDotBubbles(null,null);
     composer?.classList.remove('ds-composer');composer=null;
   }
