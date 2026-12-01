@@ -860,8 +860,11 @@ def test_dot_conversation(browser):
             body {margin:0}
             .dot-shell {position:fixed;inset:0 0 0 58px;background:#171717}
             .dot-scroller {position:absolute;inset:0;background:#101010;overflow:auto}
-            .dot-bubble {margin:160px auto 0;width:min(85%,660px);padding:20px;
-              background:#252525;color:white;border-radius:24px}
+            .dot-messages {width:min(85%,768px);margin:160px auto 0}
+            .dot-bubble {width:min(85%,660px);padding:20px;margin-bottom:14px;
+              background:rgba(37,37,37,.45);color:white;border-radius:24px}
+            .dot-outgoing {width:max-content;max-width:85%;margin-left:auto;background:color(srgb 0 .67 .94)}
+            .dot-shortcut {background:#262626;color:white;border-radius:20px;padding:8px}
             .dot-dock {position:absolute;bottom:10px;left:50%;transform:translateX(-50%);
               width:min(85%,768px)}
             form {min-height:50px;display:flex;align-items:center;gap:8px;
@@ -872,7 +875,12 @@ def test_dot_conversation(browser):
             [role=dialog] {position:absolute;left:15%;top:18%;width:70%;height:66%;
               background:#24263a;pointer-events:none}
             </style><div id="root"><aside>Rail</aside><div class="dot-shell">
-            <div class="dot-scroller"><div class="dot-bubble">Dot message</div></div>
+            <div class="dot-scroller"><div class="dot-messages">
+              <div class="dot-bubble">Dot message <a href="#example">Example link</a></div>
+              <div class="dot-bubble dot-outgoing">User message</div>
+              <article data-message-author-role="assistant"><div class="dot-bubble dot-explicit">Role-marked Dot message</div></article>
+              <button class="dot-shortcut">Unrelated shortcut</button>
+            </div></div>
             <header>Dot controls</header>
             <div class="dot-dock"><form data-testid="composer-root">
               <textarea aria-label="Send a message"></textarea><button type="button">Send</button>
@@ -882,7 +890,11 @@ def test_dot_conversation(browser):
         page.wait_for_function("document.querySelector('.dot-scroller')?.classList.contains('ds-stage')")
         background = lambda selector: page.locator(selector).evaluate('e=>getComputedStyle(e).backgroundColor')
         assert background('.dot-scroller') == 'rgba(0, 0, 0, 0)'
-        assert background('.dot-bubble') == 'rgb(37, 37, 37)'
+        assert background('.dot-bubble:not(.dot-outgoing):not(.dot-explicit)') == 'rgb(23, 31, 45)'
+        assert background('.dot-outgoing') == 'rgb(41, 65, 90)'
+        assert background('.dot-explicit') == 'rgb(23, 31, 45)'
+        assert background('.dot-shortcut') == 'rgb(38, 38, 38)'
+        assert page.locator('.dot-bubble a').evaluate('e=>getComputedStyle(e).color') == 'rgb(180, 219, 255)'
         assert background('header') == 'rgb(27, 27, 27)'
         assert background('aside') == 'rgb(10, 19, 32)'
         assert background('form') == 'rgb(13, 18, 28)'
@@ -902,14 +914,17 @@ def test_dot_conversation(browser):
         page.locator('.ds-launch').click()
         page.locator('.ds-active-check').uncheck()
         assert background('.dot-scroller') == 'rgb(16, 16, 16)'
+        assert background('.dot-bubble:not(.dot-outgoing):not(.dot-explicit)') == 'rgba(37, 37, 37, 0.45)'
+        assert background('.dot-outgoing').startswith('color(srgb 0 0.67 0.94')
         page.locator('.ds-active-check').check()
         assert background('.dot-scroller') == 'rgba(0, 0, 0, 0)'
         page.evaluate("history.pushState({}, '', '/chat-fixture'); document.body.classList.add('route-changed')")
         page.wait_for_function("!document.querySelector('.dot-scroller').classList.contains('ds-stage')")
         assert background('.dot-scroller') == 'rgb(16, 16, 16)'
+        assert background('.dot-outgoing').startswith('color(srgb 0 0.67 0.94')
         assert not errors, errors
         page.close()
-    print('PASS: Dot sibling transcript, native bubbles/controls, toggle and SPA route scoping')
+    print('PASS: Dot sibling transcript, solid bubbles, native controls, toggle and SPA route scoping')
 
 
 with Server(('127.0.0.1', 0), Handler) as server:

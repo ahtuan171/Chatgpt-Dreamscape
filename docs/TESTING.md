@@ -1,8 +1,8 @@
 # Testing Dreamscape
 
-## Release scope — v0.3.18
+## Release scope — v0.3.19
 
-The Dot fixture covers desktop `/dots/…` pages with a separate opaque transcript pane at 1024px and 1676px. It checks preserved message bubbles and controls, theme toggle, and cleanup when navigating away. It does not install Tampermonkey or use a signed-in session.
+The Dot fixture covers desktop `/dots/…` pages with a separate opaque transcript pane at 1024px and 1676px. It checks solid and distinct message bubbles, preserved controls, native colors when toggled off, and cleanup when navigating away. It does not install Tampermonkey or use a signed-in session.
 
 GitHub Actions for [PR #4](https://github.com/ahtuan171/Chatgpt-Dreamscape/pull/4) passed on 21 November 2026. These are **simulated browser tests**, not a guarantee that Chat/Work is compatible with all signed-in accounts.
 
@@ -43,7 +43,7 @@ Manually check the installed userscript on desktop Chrome and Firefox when possi
 
 - [ ] **New Chat:** wallpaper shows behind the greeting; Chat/Work switcher and compact rail stay legible.
 - [ ] **Existing conversation:** wallpaper appears around transcript; no black dock/fade; text remains readable.
-- [ ] **Dot:** Open a Dot conversation in desktop web. Check that the wallpaper is visible beside message bubbles and that the header, composer, and controls still work.
+- [ ] **Dot:** Open a Dot conversation in desktop web. Check that the wallpaper is visible beside two solid bubble colors and that the header, composer, and controls still work.
 - [ ] **Work:** when available, the Work UI, controls, forms, overlays and dialogs remain functional.
 - [ ] **Composer:** typing, sending, effort control, attachments and multiline expansion all work; the input retains an opaque background.
 - [ ] **Navigation and viewport:** switch chats, resize near 1024 and 1676 pixels, toggle sidebar and refresh.

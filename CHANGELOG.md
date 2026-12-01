@@ -1,5 +1,9 @@
 # Changelog / Lịch sử phiên bản
 
+## v0.3.19
+
+- **Dot web:** use solid charcoal for Dot messages and muted slate-blue for outgoing messages to improve readability. The Dreamscape toggle restores native bubble colors.
+
 ## v0.3.18
 
 - **Dot web:** reveal the wallpaper through the full-size conversation pane on `/dots/…` while retaining native message bubbles, header, rail, dialogs, and composer.
